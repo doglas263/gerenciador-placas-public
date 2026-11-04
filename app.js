@@ -1971,6 +1971,120 @@ function kmFiltros() {
   return params;
 }
 
+// ── Gestão de importações (KM e Combustível) ─────────────────────────────
+const MESES_NOME = ["","Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+
+function renderImportacaoLista(lista, containerEl, onExcluir) {
+  containerEl.innerHTML = "";
+  if (!lista || lista.length === 0) {
+    containerEl.textContent = "Nenhuma importação registrada.";
+    return;
+  }
+  const tbl = el("table", { style: "width:100%;border-collapse:collapse;font-size:13px" });
+  const thead = el("thead");
+  thead.appendChild(el("tr", {},
+    el("th", { style: "text-align:left;padding:4px 8px" }, "Fonte"),
+    el("th", { style: "text-align:left;padding:4px 8px" }, "Mês"),
+    el("th", { style: "text-align:right;padding:4px 8px" }, "Registros"),
+    el("th", { style: "text-align:right;padding:4px 8px" }, "Diários"),
+    el("th", { style: "text-align:left;padding:4px 8px" }, "Importado em"),
+    el("th", { style: "padding:4px 8px" }, ""),
+  ));
+  tbl.appendChild(thead);
+  const tbody = el("tbody");
+  lista.forEach(imp => {
+    const tr = el("tr");
+    const badge = imp.fonte === "geotab" ? "amber" : imp.fonte === "veltec" ? "blue" : "green";
+    tr.appendChild(el("td", { style: "padding:4px 8px" }, el("span", { class: `badge ${badge}` }, imp.fonte)));
+    tr.appendChild(el("td", { style: "padding:4px 8px" }, `${MESES_NOME[imp.mes]}/${imp.ano}`));
+    tr.appendChild(el("td", { style: "text-align:right;padding:4px 8px" }, fmtNum(imp.n_mensal)));
+    tr.appendChild(el("td", { style: "text-align:right;padding:4px 8px" }, imp.n_diario > 0 ? fmtNum(imp.n_diario) : "—"));
+    const dt = imp.importado_em ? imp.importado_em.replace("T", " ").slice(0, 16) : "—";
+    tr.appendChild(el("td", { style: "padding:4px 8px;color:var(--text-muted)" }, dt));
+    const btnExc = el("button", { class: "btn btn-sm", style: "color:#e55;border-color:#e55;padding:2px 8px;font-size:12px" }, "✕ Excluir");
+    btnExc.addEventListener("click", () => onExcluir(imp, tr, btnExc));
+    tr.appendChild(el("td", { style: "padding:4px 8px" }, btnExc));
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+  containerEl.appendChild(tbl);
+}
+
+// ── Toggle "Ver importações" em cada card da aba Importar ──────────────────
+
+function _impExcluirKm(imp, tr, btn) {
+  const label = `${imp.fonte.toUpperCase()} ${MESES_NOME[imp.mes]}/${imp.ano}`;
+  if (!confirm(`Excluir importação ${label}?\n\nIsso removerá ${imp.n_mensal} registros mensais e ${imp.n_diario} registros diários.`)) return;
+  btn.disabled = true; btn.textContent = "…";
+  fetch(`/api/km-mensal/excluir-importacao?fonte=${imp.fonte}&ano=${imp.ano}&mes=${imp.mes}`, { method: "DELETE" })
+    .then(r => r.json()).then(d => {
+      if (d.erro) { alert("Erro: " + d.erro); btn.disabled = false; btn.textContent = "✕ Excluir"; return; }
+      tr.style.opacity = "0.3"; tr.style.textDecoration = "line-through"; btn.textContent = "Excluído";
+      if (typeof carregarFiltrosKm === "function") carregarFiltrosKm();
+    }).catch(() => { alert("Erro ao excluir."); btn.disabled = false; btn.textContent = "✕ Excluir"; });
+}
+
+function _impExcluirComb(imp, tr, btn) {
+  if (!confirm(`Excluir Combustível ${MESES_NOME[imp.mes]}/${imp.ano}?\n\nIsso removerá ${imp.n_mensal} abastecimentos.`)) return;
+  btn.disabled = true; btn.textContent = "…";
+  fetch(`/api/combustivel/excluir-importacao?ano=${imp.ano}&mes=${imp.mes}`, { method: "DELETE" })
+    .then(r => r.json()).then(d => {
+      if (d.erro) { alert("Erro: " + d.erro); btn.disabled = false; btn.textContent = "✕ Excluir"; return; }
+      tr.style.opacity = "0.3"; tr.style.textDecoration = "line-through"; btn.textContent = "Excluído";
+      if (typeof carregarFiltrosCombustivel === "function") carregarFiltrosCombustivel();
+    }).catch(() => { alert("Erro ao excluir."); btn.disabled = false; btn.textContent = "✕ Excluir"; });
+}
+
+function _impExcluirChecklist(imp, tr, btn) {
+  if (!confirm(`Excluir Checklist ${MESES_NOME[imp.mes]}/${imp.ano}?\n\nIsso removerá ${imp.n_mensal} registros.`)) return;
+  btn.disabled = true; btn.textContent = "…";
+  fetch(`/api/checklist/excluir-importacao?ano=${imp.ano}&mes=${imp.mes}`, { method: "DELETE" })
+    .then(r => r.json()).then(d => {
+      if (d.erro) { alert("Erro: " + d.erro); btn.disabled = false; btn.textContent = "✕ Excluir"; return; }
+      tr.style.opacity = "0.3"; tr.style.textDecoration = "line-through"; btn.textContent = "Excluído";
+    }).catch(() => { alert("Erro ao excluir."); btn.disabled = false; btn.textContent = "✕ Excluir"; });
+}
+
+function _impExcluirUnidocs(imp, tr, btn) {
+  if (!confirm(`Excluir Unidocs ${MESES_NOME[imp.mes]}/${imp.ano}?\n\nIsso removerá ${imp.n_mensal} registros.`)) return;
+  btn.disabled = true; btn.textContent = "…";
+  fetch(`/api/unidocs/excluir-importacao?ano=${imp.ano}&mes=${imp.mes}`, { method: "DELETE" })
+    .then(r => r.json()).then(d => {
+      if (d.erro) { alert("Erro: " + d.erro); btn.disabled = false; btn.textContent = "✕ Excluir"; return; }
+      tr.style.opacity = "0.3"; tr.style.textDecoration = "line-through"; btn.textContent = "Excluído";
+    }).catch(() => { alert("Erro ao excluir."); btn.disabled = false; btn.textContent = "✕ Excluir"; });
+}
+
+const _impCfg = {
+  "kmgeo-imp-panel":     { fetch: async () => { const l = await getJSON("/api/km-mensal/listar-importacoes"); return l.filter(r => r.fonte === "geotab"); }, excluir: _impExcluirKm },
+  "kmvel-imp-panel":     { fetch: async () => { const l = await getJSON("/api/km-mensal/listar-importacoes"); return l.filter(r => r.fonte === "veltec"); }, excluir: _impExcluirKm },
+  "comb-imp-panel":      { fetch: () => getJSON("/api/combustivel/listar-importacoes"), excluir: _impExcluirComb },
+  "checklist-imp-panel": { fetch: () => getJSON("/api/checklist/listar-importacoes"),   excluir: _impExcluirChecklist },
+  "unidocs-imp-panel":   { fetch: () => getJSON("/api/unidocs/listar-importacoes"),     excluir: _impExcluirUnidocs },
+};
+
+async function _toggleImpPanel(panelId, btn) {
+  const panel = document.getElementById(panelId);
+  if (!panel) return;
+  if (!panel.classList.contains("oculto")) {
+    panel.classList.add("oculto");
+    btn.textContent = "📋 Importações";
+    return;
+  }
+  panel.classList.remove("oculto");
+  btn.textContent = "📋 Fechar";
+  panel.innerHTML = `<span class="spinner"></span> Carregando…`;
+  try {
+    const lista = await _impCfg[panelId].fetch();
+    panel.innerHTML = "";
+    renderImportacaoLista(lista, panel, _impCfg[panelId].excluir);
+  } catch (e) { panel.textContent = "Erro ao carregar importações."; }
+}
+
+document.querySelectorAll(".imp-toggle-btn").forEach(btn => {
+  btn.addEventListener("click", () => _toggleImpPanel(btn.dataset.panel, btn));
+});
+
 async function carregarKmMensal() {
   await carregarFiltrosKm();
   await atualizarKmTabelas();

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gerenciador de Placas</title>
-<link rel="stylesheet" href="./styles.css?v=20261020085012">
+<link rel="stylesheet" href="./styles.css?v=20261104155438">
 </head>
 <body>
 <header class="topbar">
@@ -91,7 +91,9 @@
             <h3>Checklist de Saídas <span class="badge blue">T2</span></h3>
             <span class="hint">Caminhão · Van · AS — deduplicação automática por placa + data</span>
           </div>
+          <button class="btn imp-toggle-btn" data-panel="checklist-imp-panel">📋 Importações</button>
         </div>
+        <div id="checklist-imp-panel" class="imp-panel oculto"></div>
         <div id="checklist-status-bar" class="imp-status"></div>
         <div class="filtros">
           <label class="filebtn">
@@ -115,7 +117,9 @@
             <h3>Unidocs <span class="badge blue">T1</span></h3>
             <span class="hint">Cavalo · Carreta · CT-e — chave: placa cavalo + carreta + data</span>
           </div>
+          <button class="btn imp-toggle-btn" data-panel="unidocs-imp-panel">📋 Importações</button>
         </div>
+        <div id="unidocs-imp-panel" class="imp-panel oculto"></div>
         <div id="unidocs-status-bar" class="imp-status"></div>
         <div class="filtros">
           <label class="filebtn">
@@ -177,8 +181,10 @@
             <h3>KM Geotab <span class="badge amber">Telemetria</span></h3>
             <span class="hint">XLSX — relatório de utilização mensal (KM por placa) · pode importar vários meses de uma vez</span>
           </div>
+          <button class="btn imp-toggle-btn" data-panel="kmgeo-imp-panel">📋 Importações</button>
           <a href="/api/download/km-geotab" class="btn">⤓ Baixar dados</a>
         </div>
+        <div id="kmgeo-imp-panel" class="imp-panel oculto"></div>
         <div id="kmgeo-status" class="imp-status"></div>
         <div class="filtros">
           <label class="filebtn">
@@ -196,8 +202,10 @@
             <h3>KM Veltec <span class="badge amber">Telemetria</span></h3>
             <span class="hint">CSV — relatório diário por placa (soma o KM do mês) · pode importar vários meses de uma vez</span>
           </div>
+          <button class="btn imp-toggle-btn" data-panel="kmvel-imp-panel">📋 Importações</button>
           <a href="/api/download/km-veltec" class="btn">⤓ Baixar dados</a>
         </div>
+        <div id="kmvel-imp-panel" class="imp-panel oculto"></div>
         <div id="kmvel-status" class="imp-status"></div>
         <div class="filtros">
           <label class="filebtn">
@@ -215,8 +223,10 @@
             <h3>Combustível <span class="badge amber">Diesel</span></h3>
             <span class="hint">CSV — relatório de abastecimento (fintech de combustível) · mantém só linhas de Diesel · reimportar substitui a linha (chave: Nº Abastecimento) — útil pra corrigir um valor errado e reimportar</span>
           </div>
+          <button class="btn imp-toggle-btn" data-panel="comb-imp-panel">📋 Importações</button>
           <a href="/api/download/combustivel" class="btn">⤓ Baixar dados</a>
         </div>
+        <div id="comb-imp-panel" class="imp-panel oculto"></div>
         <div id="comb-status" class="imp-status"></div>
         <div class="filtros">
           <label class="filebtn">
@@ -606,7 +616,7 @@
 
 <div id="toast" class="toast oculto"></div>
 
-<script src="./shim.js?v=20261020085012"></script>
-<script src="./app.js?v=20261020085012"></script>
+<script src="./shim.js?v=20261104155438"></script>
+<script src="./app.js?v=20261104155438"></script>
 </body>
 </html>
