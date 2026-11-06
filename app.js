@@ -120,6 +120,7 @@ $$(".tab").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.tab === "telemetria") carregarTelemInfo();
   if (b.dataset.tab === "km-mensal") carregarKmMensal();
   if (b.dataset.tab === "combustivel") carregarCombustivel();
+  if (b.dataset.tab === "antt") carregarAntt();
 }));
 
 // Sub-abas (Auditoria)
@@ -2055,12 +2056,30 @@ function _impExcluirUnidocs(imp, tr, btn) {
     }).catch(() => { alert("Erro ao excluir."); btn.disabled = false; btn.textContent = "✕ Excluir"; });
 }
 
+async function _impExcluirAntt(r, tr, btn) {
+  if (!confirm(`Excluir extrato ANTT de ${r.data_extrato} (${r.total} veículos)?`)) return;
+  btn.disabled = true; btn.textContent = "…";
+  fetch(`/api/antt/excluir-importacao?data_extrato=${encodeURIComponent(r.data_extrato)}`, { method: "DELETE" })
+    .then(async res => { if (!res.ok) throw new Error((await res.json()).erro || "Erro"); return res.json(); })
+    .then(() => { tr.style.opacity = "0.3"; tr.style.textDecoration = "line-through"; btn.textContent = "Excluído"; })
+    .catch(() => { alert("Erro ao excluir."); btn.disabled = false; btn.textContent = "✕ Excluir"; });
+}
+
 const _impCfg = {
   "kmgeo-imp-panel":     { fetch: async () => { const l = await getJSON("/api/km-mensal/listar-importacoes"); return l.filter(r => r.fonte === "geotab"); }, excluir: _impExcluirKm },
   "kmvel-imp-panel":     { fetch: async () => { const l = await getJSON("/api/km-mensal/listar-importacoes"); return l.filter(r => r.fonte === "veltec"); }, excluir: _impExcluirKm },
   "comb-imp-panel":      { fetch: () => getJSON("/api/combustivel/listar-importacoes"), excluir: _impExcluirComb },
   "checklist-imp-panel": { fetch: () => getJSON("/api/checklist/listar-importacoes"),   excluir: _impExcluirChecklist },
   "unidocs-imp-panel":   { fetch: () => getJSON("/api/unidocs/listar-importacoes"),     excluir: _impExcluirUnidocs },
+  "antt-imp-panel":      { fetch: async () => {
+    const lista = await getJSON("/api/antt/listar-importacoes");
+    return lista.map(e => {
+      const [y, m] = (e.data_extrato || "").split("-");
+      return { fonte: "antt", ano: parseInt(y)||0, mes: parseInt(m)||0,
+               n_mensal: e.total, n_diario: 0, importado_em: e.importado_em,
+               data_extrato: e.data_extrato };
+    });
+  }, excluir: _impExcluirAntt },
 };
 
 async function _toggleImpPanel(panelId, btn) {
@@ -2772,4 +2791,155 @@ async function atualizarCorrecao() {
 $("#corr-atualizar").addEventListener("click", atualizarCorrecao);
 $("#corr-export").addEventListener("click", () => {
   window.location.href = "/api/exportar/correcao-km";
+});
+
+// =============================================================================
+// ANTT / RNTRC
+// =============================================================================
+(function() {
+  const fileInput = $("#antt-file");
+  const fileNome  = $("#antt-file-nome");
+  const importBtn = $("#antt-import-btn");
+  const statusEl  = $("#antt-status");
+
+  if (fileInput) {
+    fileInput.addEventListener("change", () => {
+      fileNome.textContent = fileInput.files[0]?.name || "📄 Selecionar extrato RNTRC (PDF)";
+    });
+  }
+
+  if (importBtn) {
+    importBtn.addEventListener("click", async () => {
+      const f = fileInput?.files[0];
+      if (!f) { alert("Selecione o PDF do extrato RNTRC."); return; }
+      importBtn.disabled = true;
+      statusEl.innerHTML = `<span class="spinner"></span> Importando…`;
+      const fd = new FormData();
+      fd.append("arquivo", f);
+      try {
+        const res = await fetch("/api/antt/importar", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok || data.erro) throw new Error(data.erro || "Erro");
+        statusEl.innerHTML = `<span class="ok">Extrato ${data.data_extrato} importado — ${data.total} veículos (${data.novos} novos, ${data.atualizados} atualizados).</span>`;
+        fileNome.textContent = "📄 Selecionar extrato RNTRC (PDF)";
+        fileInput.value = "";
+      } catch (e) {
+        statusEl.innerHTML = `<span class="erro">${e.message}</span>`;
+      } finally {
+        importBtn.disabled = false;
+      }
+    });
+  }
+})();
+
+let _anttCarregado = false;
+
+async function carregarAntt() {
+  if (_anttCarregado) return;
+  _anttCarregado = true;
+
+  // Carregar selects de extrato e unidade
+  try {
+    const [extratos, unidades] = await Promise.all([
+      getJSON("/api/antt/listar-importacoes"),
+      getJSON("/api/antt/unidades"),
+    ]);
+    const selExtrato = $("#antt-filtro-extrato");
+    extratos.forEach(e => {
+      const opt = document.createElement("option");
+      opt.value = e.data_extrato;
+      opt.textContent = `${e.data_extrato} (${e.total} veículos)`;
+      selExtrato.appendChild(opt);
+    });
+    const selUnidade = $("#antt-filtro-unidade");
+    unidades.forEach(u => {
+      const opt = document.createElement("option");
+      opt.value = u;
+      opt.textContent = u;
+      selUnidade.appendChild(opt);
+    });
+  } catch (e) { /* ignore */ }
+
+  await atualizarAntt();
+}
+
+async function atualizarAntt() {
+  const params = new URLSearchParams();
+  const extrato   = $("#antt-filtro-extrato")?.value;
+  const unidade   = $("#antt-filtro-unidade")?.value;
+  const tipo      = $("#antt-filtro-tipo")?.value;
+  const situacao  = $("#antt-filtro-situacao")?.value || "problemas";
+  if (extrato)  params.set("data_extrato", extrato);
+  if (unidade)  params.set("unidade", unidade);
+  if (tipo)     params.set("tipo", tipo);
+  params.set("situacao", situacao);
+
+  // Update export link
+  const expLink = $("#antt-exportar");
+  if (expLink) expLink.href = "/api/exportar/antt?" + params.toString();
+
+  const resumoEl    = $("#antt-resumo");
+  const resultadoEl = $("#antt-resultado");
+  resultadoEl.innerHTML = `<span class="spinner"></span> Carregando…`;
+  resumoEl.innerHTML = "";
+
+  try {
+    const dados = await getJSON("/api/antt/nao-conformidades?" + params.toString());
+    if (dados.erro) {
+      resultadoEl.innerHTML = `<p class="hint erro">${dados.erro}</p>`;
+      return;
+    }
+
+    // Resumo — cards em linha (stats-row é flex)
+    const per    = dados.periodo ? `${MESES_NOME[dados.periodo.mes]||dados.periodo.mes}/${dados.periodo.ano}` : "";
+    const extStr = dados.data_extrato ? ` · Extrato: ${dados.data_extrato}` : "";
+    resumoEl.innerHTML = `
+      <div class="card" style="flex:1;min-width:200px">
+        <div class="v">${dados.total_ft ?? 0}</div>
+        <div class="l">Placas FT (${per})${extStr}</div>
+      </div>
+      <div class="card red" style="flex:1;min-width:140px">
+        <div class="v">${dados.total_nao_conformes ?? 0}</div>
+        <div class="l">Com problemas</div>
+      </div>
+      <div class="card green" style="flex:1;min-width:140px">
+        <div class="v">${dados.total_ok ?? 0}</div>
+        <div class="l">OK / conformes</div>
+      </div>
+    `;
+
+    if (!dados.placas || dados.placas.length === 0) {
+      resultadoEl.innerHTML = `<p class="hint" style="color:var(--ok)">Nenhum resultado para os filtros selecionados.</p>`;
+      return;
+    }
+
+    const _stBadge = s => {
+      if (s === "OK")       return el("span", { class: "badge green" }, "OK");
+      if (s === "SUSPENSO") return el("span", { class: "badge amber" }, "SUSPENSO");
+      return el("span", { class: "badge red" }, "AUSENTE");
+    };
+
+    const hdrs = ["Unidade", "Placa", "Locadora", "Tipo FT", "Status ANTT", "Tipo ANTT", "Descrição ANTT"];
+    const linhas = dados.placas.map(p => [
+      el("td", {}, p.unidade),
+      el("td", {}, el("strong", {}, p.placa)),
+      el("td", { class: "center" }, p.empresa_locadora || "—"),
+      el("td", { class: "center" }, p.tipo_ft),
+      el("td", { class: "center" }, _stBadge(p.status_antt)),
+      el("td", { class: "center" }, p.tipo_antt || "—"),
+      el("td", {}, p.descricao_antt || "—"),
+    ]);
+    const tbl = tabela(hdrs, linhas);
+    const wrap = el("div", { class: "tabela-wrap" });
+    wrap.appendChild(tbl);
+    resultadoEl.innerHTML = "";
+    resultadoEl.appendChild(wrap);
+  } catch (e) {
+    resultadoEl.innerHTML = `<p class="erro">Erro: ${e.message}</p>`;
+  }
+}
+
+$("#antt-buscar")?.addEventListener("click", atualizarAntt);
+["antt-filtro-extrato", "antt-filtro-unidade", "antt-filtro-tipo", "antt-filtro-situacao"].forEach(id => {
+  $("#" + id)?.addEventListener("change", atualizarAntt);
 });

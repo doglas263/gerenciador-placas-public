@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gerenciador de Placas</title>
-<link rel="stylesheet" href="./styles.css?v=20261104155438">
+<link rel="stylesheet" href="./styles.css?v=20261106183637">
 </head>
 <body>
 <header class="topbar">
@@ -30,6 +30,7 @@
     <button class="tab" data-tab="telemetria">Telemetria</button>
     <button class="tab" data-tab="km-mensal">KM Mensal</button>
     <button class="tab" data-tab="combustivel">Combustível</button>
+    <button class="tab" data-tab="antt">ANTT</button>
   </nav>
 </header>
 
@@ -234,6 +235,26 @@
             <span id="comb-file-nome">⛽ Selecionar arquivo(s) de abastecimento</span>
           </label>
           <button id="comb-import-btn" class="btn primary">Importar</button>
+        </div>
+      </div>
+
+      <!-- ANTT / RNTRC -->
+      <div class="imp-card">
+        <div class="imp-card-hdr">
+          <div class="imp-card-title">
+            <h3>ANTT / RNTRC <span class="badge red">Conformidade</span></h3>
+            <span class="hint">PDF — extrato do RNTRC da ANTT · importa toda a frota registrada · confronto com FreighTech na aba ANTT</span>
+          </div>
+          <button class="btn imp-toggle-btn" data-panel="antt-imp-panel">📋 Importações</button>
+        </div>
+        <div id="antt-imp-panel" class="imp-panel oculto"></div>
+        <div id="antt-status" class="imp-status"></div>
+        <div class="filtros">
+          <label class="filebtn">
+            <input type="file" id="antt-file" accept=".pdf">
+            <span id="antt-file-nome">📄 Selecionar extrato RNTRC (PDF)</span>
+          </label>
+          <button id="antt-import-btn" class="btn primary">Importar</button>
         </div>
       </div>
 
@@ -606,6 +627,35 @@
     <div class="tabela-wrap"><table id="comb-tabela-detalhe"></table></div>
   </section>
 
+  <!-- ===== ANTT ===== -->
+  <section id="antt" class="panel oculto">
+    <h2>ANTT — Conformidade com RNTRC</h2>
+    <p class="hint">Confronta a frota de transporte ativa no FreighTech (Cavalo, Carreta, Caminhão, AS, Van) com o extrato RNTRC da ANTT. Para importar o extrato PDF acesse a <button class="link-btn" onclick="document.querySelector('[data-tab=importar]').click()">aba Importar</button>.</p>
+
+    <div class="filtros" style="margin-top:16px;flex-wrap:nowrap;overflow-x:auto">
+      <label style="white-space:nowrap">Extrato<select id="antt-filtro-extrato" style="min-width:120px;max-width:160px"><option value="">Mais recente</option></select></label>
+      <label style="white-space:nowrap">Unidade<select id="antt-filtro-unidade" style="min-width:110px;max-width:200px"><option value="">Todas</option></select></label>
+      <label style="white-space:nowrap">Tipo<select id="antt-filtro-tipo" style="min-width:100px">
+        <option value="">Todos</option>
+        <option value="Cavalo">Cavalo</option>
+        <option value="Carreta">Carreta</option>
+        <option value="Caminhão">Caminhão</option>
+        <option value="As">AS</option>
+        <option value="Van">Van</option>
+      </select></label>
+      <label style="white-space:nowrap">Situação<select id="antt-filtro-situacao" style="min-width:120px">
+        <option value="problemas">Com problemas</option>
+        <option value="ok">OK (conformes)</option>
+        <option value="todos">Todos</option>
+      </select></label>
+      <button id="antt-buscar" class="btn primary" style="white-space:nowrap">Buscar</button>
+      <a id="antt-exportar" href="#" class="btn" style="white-space:nowrap">⤓ Exportar Excel</a>
+    </div>
+
+    <div id="antt-resumo" class="stats-row" style="margin:12px 0"></div>
+    <div id="antt-resultado"></div>
+  </section>
+
 <div id="modal" class="modal oculto">
   <div class="modal-box">
     <button id="modal-close" class="modal-close">×</button>
@@ -616,7 +666,7 @@
 
 <div id="toast" class="toast oculto"></div>
 
-<script src="./shim.js?v=20261104155438"></script>
-<script src="./app.js?v=20261104155438"></script>
+<script src="./shim.js?v=20261106183637"></script>
+<script src="./app.js?v=20261106183637"></script>
 </body>
 </html>
