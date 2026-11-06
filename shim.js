@@ -597,7 +597,16 @@
         const { raw_json, ...d } = reg;
         return fakeResp({ ...d, raw: d });
       }
-      if (p.startsWith("/api/exportar/") || p.startsWith("/api/download/") || p.startsWith("/api/importar") || p.startsWith("/api/reiniciar") || p.startsWith("/api/publicar")) {
+      // ── ANTT ──────────────────────────────────────────────────────────────
+      if (p === "/api/antt/listar-importacoes") return fakeResp(_DATA.antt_extratos || []);
+      if (p === "/api/antt/unidades") {
+        const s = new Set();
+        (_DATA.antt_nao_conf?.placas || []).forEach((r) => { if (r.unidade && r.unidade !== "—") s.add(r.unidade); });
+        return fakeResp([...s].sort());
+      }
+      if (p === "/api/antt/nao-conformidades") return fakeResp(_shimAnttNaoConf(params));
+
+      if (p.startsWith("/api/exportar/") || p.startsWith("/api/download/") || p.startsWith("/api/importar") || p.startsWith("/api/reiniciar") || p.startsWith("/api/publicar") || p.startsWith("/api/antt/")) {
         return fakeResp({ erro: "Não disponível na versão pública." }, 403);
       }
       return _origFetch(url, opts);
@@ -605,6 +614,36 @@
       return fakeResp({ erro: String(e) }, 500);
     }
   };
+
+  // ──────────────────────────────────────── ANTT helpers
+  function _shimAnttNaoConf(params) {
+    const base = _DATA.antt_nao_conf || { placas: [], total_ft: 0, total_nao_conformes: 0, total_ok: 0 };
+    const unidade  = params.get("unidade") || "";
+    const tipo     = params.get("tipo") || "";
+    const situacao = params.get("situacao") || "problemas";
+
+    // All plates matching unidade/tipo filter (before situacao filter)
+    let all = base.placas || [];
+    if (unidade) all = all.filter((p) => p.unidade === unidade);
+    if (tipo)    all = all.filter((p) => p.tipo_ft === tipo);
+
+    const total_ft = all.length;
+    const total_nao_conformes = all.filter((p) => p.status_antt !== "OK").length;
+    const total_ok = all.filter((p) => p.status_antt === "OK").length;
+
+    let placas = [...all];
+    if (situacao === "problemas") placas = placas.filter((p) => p.status_antt !== "OK");
+    else if (situacao === "ok")   placas = placas.filter((p) => p.status_antt === "OK");
+
+    return {
+      data_extrato: base.data_extrato || null,
+      periodo: base.periodo || null,
+      total_ft,
+      total_nao_conformes,
+      total_ok,
+      placas,
+    };
+  }
 
   // ──────────────────────────────────────── KM Mensal helpers
   function _shimKmResumo(params) {

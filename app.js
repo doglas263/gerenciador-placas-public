@@ -2833,6 +2833,62 @@ $("#corr-export").addEventListener("click", () => {
 })();
 
 let _anttCarregado = false;
+let _anttDados = null;
+let _anttSortCol = null;
+let _anttSortDir = "asc";
+
+function _renderAnttTable() {
+  const resultadoEl = $("#antt-resultado");
+  if (!_anttDados || !_anttDados.placas) return;
+
+  const _stBadge = s => {
+    if (s === "OK")       return el("span", { class: "badge green" }, "OK");
+    if (s === "SUSPENSO") return el("span", { class: "badge amber" }, "SUSPENSO");
+    return el("span", { class: "badge red" }, "AUSENTE");
+  };
+
+  // Sort keys aligned to column index
+  const SORT_KEYS = ["unidade", "placa", "empresa_locadora", "tipo_ft", "status_antt", "tipo_antt", "descricao_antt"];
+  let placas = [..._anttDados.placas];
+  if (_anttSortCol !== null) {
+    const key = SORT_KEYS[_anttSortCol];
+    placas.sort((a, b) => {
+      const va = (a[key] || "").toString().toLowerCase();
+      const vb = (b[key] || "").toString().toLowerCase();
+      return _anttSortDir === "asc" ? va.localeCompare(vb, "pt-BR") : vb.localeCompare(va, "pt-BR");
+    });
+  }
+
+  const hdrs = ["Unidade", "Placa", "Locadora", "Tipo FT", "Status ANTT", "Tipo ANTT", "Descrição ANTT"];
+  const linhas = placas.map(p => [
+    el("td", {}, p.unidade),
+    el("td", {}, el("strong", {}, p.placa)),
+    el("td", { class: "center" }, p.empresa_locadora || "—"),
+    el("td", { class: "center" }, p.tipo_ft),
+    el("td", { class: "center" }, _stBadge(p.status_antt)),
+    el("td", { class: "center" }, p.tipo_antt || "—"),
+    el("td", {}, p.descricao_antt || "—"),
+  ]);
+
+  const tbl = tabela(hdrs, linhas);
+
+  // Add sortable click handlers on headers
+  tbl.querySelectorAll("th").forEach((th, i) => {
+    th.style.cursor = "pointer";
+    th.title = "Clique para ordenar";
+    if (_anttSortCol === i) th.textContent += _anttSortDir === "asc" ? " ▲" : " ▼";
+    th.addEventListener("click", () => {
+      if (_anttSortCol === i) _anttSortDir = _anttSortDir === "asc" ? "desc" : "asc";
+      else { _anttSortCol = i; _anttSortDir = "asc"; }
+      _renderAnttTable();
+    });
+  });
+
+  const wrap = el("div", { class: "tabela-wrap" });
+  wrap.appendChild(tbl);
+  resultadoEl.innerHTML = "";
+  resultadoEl.appendChild(wrap);
+}
 
 async function carregarAntt() {
   if (_anttCarregado) return;
@@ -2913,27 +2969,10 @@ async function atualizarAntt() {
       return;
     }
 
-    const _stBadge = s => {
-      if (s === "OK")       return el("span", { class: "badge green" }, "OK");
-      if (s === "SUSPENSO") return el("span", { class: "badge amber" }, "SUSPENSO");
-      return el("span", { class: "badge red" }, "AUSENTE");
-    };
-
-    const hdrs = ["Unidade", "Placa", "Locadora", "Tipo FT", "Status ANTT", "Tipo ANTT", "Descrição ANTT"];
-    const linhas = dados.placas.map(p => [
-      el("td", {}, p.unidade),
-      el("td", {}, el("strong", {}, p.placa)),
-      el("td", { class: "center" }, p.empresa_locadora || "—"),
-      el("td", { class: "center" }, p.tipo_ft),
-      el("td", { class: "center" }, _stBadge(p.status_antt)),
-      el("td", { class: "center" }, p.tipo_antt || "—"),
-      el("td", {}, p.descricao_antt || "—"),
-    ]);
-    const tbl = tabela(hdrs, linhas);
-    const wrap = el("div", { class: "tabela-wrap" });
-    wrap.appendChild(tbl);
-    resultadoEl.innerHTML = "";
-    resultadoEl.appendChild(wrap);
+    _anttDados = dados;
+    _anttSortCol = null;
+    _anttSortDir = "asc";
+    _renderAnttTable();
   } catch (e) {
     resultadoEl.innerHTML = `<p class="erro">Erro: ${e.message}</p>`;
   }
