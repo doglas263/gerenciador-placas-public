@@ -98,7 +98,7 @@ code { background: var(--card); padding: 1px 6px; border-radius: 4px; color: var
 
 /* Filtros */
 .filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
-.filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--txt-dim); }
+.filtros label, .filtros .label-mes { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--txt-dim); }
 select, input[type=text], input[type=month], input[type=date], textarea {
   background: var(--card); border: 1px solid var(--line); color: var(--txt);
   padding: 9px 11px; border-radius: 8px; font-size: 14px; min-width: 170px; font-family: inherit;
@@ -378,6 +378,7 @@ td.st-filial-nome.problema { color: var(--red); }
 }
 .chip:hover { border-color: var(--accent); color: var(--txt); }
 .chip.ativo { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.chip.chip-status.ativo { border-color: var(--chip-color, var(--accent)); color: var(--chip-color, var(--accent)) !important; background: color-mix(in srgb, var(--chip-color, var(--accent)) 15%, transparent); }
 
 /* Ordenação de colunas */
 th.th-sort { cursor: pointer; user-select: none; }
@@ -412,6 +413,79 @@ th.th-sorted .sort-icon { color: var(--accent); }
 .link-btn { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font-size: inherit; text-decoration: underline; }
 .link-btn:hover { opacity: .8; }
 
+/* Multi-month picker */
+.mes-picker { position: relative; display: inline-block; }
+.mes-picker-btn {
+  background: var(--card); border: 1px solid var(--line); color: var(--txt);
+  border-radius: 8px; padding: 9px 32px 9px 11px; font-size: 14px; font-family: inherit;
+  cursor: pointer; min-width: 120px; text-align: left; white-space: nowrap;
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center;
+  transition: border-color .15s;
+}
+.mes-picker-btn:hover, .mes-picker-btn:focus { outline: none; border-color: var(--accent); }
+.mes-picker-btn.mes-picker-active {
+  border-color: var(--accent); color: var(--accent); font-weight: 600;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%233da9fc' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Painel visual de chips */
+.mes-picker-panel {
+  position: fixed; z-index: 9999;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.4); padding: 12px; min-width: 200px;
+}
+.mes-picker-panel.oculto { display: none; }
+
+.mes-picker-todos {
+  display: block; width: 100%; text-align: center; padding: 6px 0;
+  border-radius: 6px; border: 1px solid var(--line);
+  background: transparent; color: var(--txt-dim); font-family: inherit;
+  font-size: 12px; cursor: pointer; margin-bottom: 10px;
+  transition: all .15s;
+}
+.mes-picker-todos:hover { border-color: var(--accent); color: var(--txt); }
+.mes-picker-todos.ativo {
+  background: rgba(61,169,252,.15); border-color: var(--accent);
+  color: var(--accent); font-weight: 600;
+}
+
+.mes-picker-ano {
+  font-size: 11px; color: var(--txt-dim); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .06em;
+  margin: 8px 0 5px; padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.mes-picker-ano:first-of-type { margin-top: 0; }
+
+.mes-picker-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  margin-bottom: 4px;
+}
+
+.mes-picker-chip {
+  padding: 7px 2px; text-align: center; border-radius: 6px; cursor: pointer;
+  font-size: 12px; font-weight: 500; user-select: none;
+  border: 1px solid transparent; color: var(--txt-dim);
+  transition: background .12s, color .12s, border-color .12s, transform .08s;
+}
+.mes-picker-chip:hover {
+  background: rgba(61,169,252,.14); color: var(--txt);
+  border-color: rgba(61,169,252,.3); transform: scale(1.06);
+}
+.mes-picker-chip.selecionado {
+  background: var(--accent); color: #fff;
+  border-color: var(--accent); font-weight: 700;
+  box-shadow: 0 2px 8px rgba(61,169,252,.35);
+}
+.mes-picker-chip.selecionado:hover { background: color-mix(in srgb, var(--accent) 85%, #fff); transform: scale(1.06); }
+
+.mes-picker-hint {
+  font-size: 10px; color: var(--txt-dim); text-align: center;
+  margin-top: 8px; opacity: .7;
+}
+
 /* Telemetria */
 /* Status badges na tabela de telemetria */
 .telem-ok          { color: var(--green);  font-weight: 600; }
@@ -420,3 +494,11 @@ th.th-sorted .sort-icon { color: var(--accent); }
 .telem-divergente  { color: #ff8c00;       font-weight: 600; }
 .telem-div-unid    { color: var(--purple); font-weight: 600; }
 .telem-aviso       { font-size: 11px; color: var(--amber); }
+
+
+/* ---- Xadrez: tabela com cabeçalho fixo e linhas compactas ---- */
+#xad-wrap { max-height: calc(100vh - 230px); overflow: auto; }
+#xad-tabela thead th { position: sticky; top: 0; z-index: 3; background: var(--card2); }
+#xad-tabela th:hover { color: var(--txt); }
+#xad-tabela th, #xad-tabela td { padding: 7px 9px; }
+#xad-tabela { font-size: .76rem !important; }

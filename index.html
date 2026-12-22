@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gerenciador de Placas</title>
-<link rel="stylesheet" href="./styles.css?v=20261203121825">
+<link rel="stylesheet" href="./styles.css?v=20261222141916">
 </head>
 <body>
 <header class="topbar">
@@ -31,6 +31,9 @@
     <button class="tab" data-tab="km-mensal">KM Mensal</button>
     <button class="tab" data-tab="combustivel">Combustível</button>
     <button class="tab" data-tab="antt">ANTT</button>
+    <button class="tab" data-tab="ginfo">GINFO</button>
+    <button class="tab" data-tab="frotalegal">Frota Legal</button>
+    <button class="tab" data-tab="xadrez">Xadrez</button>
   </nav>
 </header>
 
@@ -256,6 +259,44 @@
           </label>
           <button id="antt-import-btn" class="btn primary">Importar</button>
         </div>
+      </div>
+
+      <!-- GINFO -->
+      <div class="imp-card">
+        <div class="imp-card-hdr">
+          <div class="imp-card-title">
+            <h3>GINFO <span class="badge green">Frota própria</span></h3>
+            <span class="hint">Van · Cavalo · Carreta — frota própria LOG20. Cada importação <strong>substitui</strong> a anterior (sem controle de período).</span>
+          </div>
+          <span id="ginfo-status-bar" class="imp-status"></span>
+        </div>
+        <div class="filtros">
+          <label class="filebtn">
+            <input type="file" id="ginfo-file" accept=".xlsx,.xlsm">
+            <span id="ginfo-file-nome">🗂 Selecionar planilha GINFO</span>
+          </label>
+          <button id="ginfo-import-btn" class="btn primary">Importar</button>
+        </div>
+        <div id="ginfo-import-status"></div>
+      </div>
+
+      <!-- Frota Legal -->
+      <div class="imp-card">
+        <div class="imp-card-hdr">
+          <div class="imp-card-title">
+            <h3>Frota Legal <span class="badge red">Conformidade</span></h3>
+            <span class="hint">Planilha de equipamentos cadastrados no Frota Legal. Cada importação <strong>substitui</strong> todos os registros anteriores.</span>
+          </div>
+          <span id="fl-status-bar" class="imp-status"></span>
+        </div>
+        <div class="filtros">
+          <label class="filebtn">
+            <input type="file" id="fl-arquivo" accept=".xlsx">
+            <span id="fl-arquivo-nome">📋 Selecionar planilha Frota Legal</span>
+          </label>
+          <button id="fl-import-btn" class="btn primary">Importar</button>
+        </div>
+        <div id="fl-import-status"></div>
       </div>
 
     </div><!-- /imp-grid -->
@@ -526,12 +567,17 @@
 
     <!-- Filtros e ação -->
     <div class="filtros" style="margin-top:16px">
-      <label>Mês<select id="km-filtro-mes"><option value="">Todos</option></select></label>
+      <div class="label-mes">Mês<div id="km-mes-picker"></div></div>
       <label>Unidade<select id="km-filtro-unidade"><option value="">Todas</option></select></label>
-      <label>Fonte<select id="km-filtro-fonte">
+      <label>Fonte telem.<select id="km-filtro-fonte">
         <option value="">Todas</option>
         <option value="geotab">Geotab</option>
         <option value="veltec">Veltec</option>
+      </select></label>
+      <label>Origem KM<select id="km-fonte-km">
+        <option value="telemetria">Telemetria</option>
+        <option value="combustivel">Combustível</option>
+        <option value="comparar">Comparar ambas</option>
       </select></label>
       <button id="km-atualizar" class="btn primary">Atualizar</button>
       <button id="km-export" class="btn">⤓ Exportar Excel</button>
@@ -567,7 +613,7 @@
 
     <!-- Filtros e ação -->
     <div class="filtros" style="margin-top:16px">
-      <label>Mês<select id="comb-filtro-mes"><option value="">Todos</option></select></label>
+      <div class="label-mes">Mês<div id="comb-mes-picker"></div></div>
       <label>Unidade<select id="comb-filtro-unidade"><option value="">Todas</option></select></label>
       <label>Tipo<select id="comb-filtro-tipo">
         <option value="">Todos</option>
@@ -656,6 +702,149 @@
     <div id="antt-resultado"></div>
   </section>
 
+  <!-- ===== GINFO ===== -->
+  <section id="ginfo" class="panel oculto">
+    <h2>GINFO — Cruzamento de Frota</h2>
+    <p class="hint">Compara a frota própria LOG20 (Cavalo · Caminhão · Carreta · Van · AS) entre GINFO, FreighTech e Telemetria. Idealmente toda placa deveria estar nas três fontes com a mesma unidade. Para importar o arquivo GINFO acesse a <button class="link-btn" onclick="document.querySelector('[data-tab=importar]').click()">aba Importar</button>.</p>
+
+    <div class="filtros" style="margin-top:12px">
+      <button id="ginfo-run" class="btn primary">Cruzar agora</button>
+      <button id="ginfo-export-btn" class="btn">⤓ Exportar Excel</button>
+      <label class="check"><input type="checkbox" id="ginfo-so-divergencias"> Só divergências</label>
+      <input type="search" id="ginfo-busca-placa" placeholder="Buscar placa…" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg,var(--card));color:inherit;font-size:.85rem;width:140px">
+      <div id="ginfo-chip-status" class="chip-group" style="margin-left:8px"></div>
+    </div>
+
+    <div id="ginfo-cards" class="cards" style="margin-top:12px"></div>
+    <div id="ginfo-info" class="info" style="margin-top:8px"></div>
+    <div class="tabela-wrap" style="margin-top:16px"><table id="ginfo-tabela"></table></div>
+  </section>
+
+  <!-- ===== FROTA LEGAL ===== -->
+  <section id="frotalegal" class="panel oculto">
+    <h2>Frota Legal — Consistência de Cadastro</h2>
+    <p class="hint">Compara todas as placas do FT (última quinzena importada) com os equipamentos cadastrados no Frota Legal. Identifica placas não cadastradas, inativas ou na unidade incorreta.</p>
+
+    <div class="filtros" style="margin-top:12px">
+      <button id="fl-run" class="btn primary">Analisar</button>
+      <button id="fl-export-btn" class="btn">⤓ Exportar Excel</button>
+      <label class="label-mes">Unidade
+        <select id="fl-filtro-unidade" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg,var(--card));color:inherit;font-size:.85rem;min-width:180px">
+          <option value="">Todas</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="fl-so-inconsistencias" checked> Só inconsistências</label>
+      <input type="search" id="fl-busca-placa" placeholder="Buscar placa…" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg,var(--card));color:inherit;font-size:.85rem;width:140px">
+    </div>
+
+    <div id="fl-cards" class="cards" style="margin-top:12px"></div>
+    <div id="fl-info" class="info" style="margin-top:8px"></div>
+    <div class="tabela-wrap" style="margin-top:16px"><table id="fl-tabela"></table></div>
+  </section>
+
+  <!-- ===== XADREZ DE FROTA ===== -->
+  <section id="xadrez" class="panel oculto">
+    <div style="display:flex;gap:0;height:100%;min-height:600px">
+
+      <!-- Painel esquerdo: lista de xadrez -->
+      <div id="xad-sidebar" style="width:220px;min-width:200px;border-right:1px solid var(--border);padding:12px 10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <button id="xad-novo-btn" class="btn primary" style="flex:1">+ Novo</button>
+        </div>
+        <div class="chip-group" style="gap:4px">
+          <button class="chip active" id="xad-toggle-ativo" data-xad-status="ativo">Ativos</button>
+          <button class="chip" id="xad-toggle-inativo" data-xad-status="inativo">Inativos</button>
+        </div>
+        <div id="xad-lista" style="display:flex;flex-direction:column;gap:4px;margin-top:4px"></div>
+      </div>
+
+      <!-- Painel direito: conteúdo do xadrez selecionado -->
+      <div id="xad-main" style="flex:1;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
+        <div id="xad-vazio" style="color:var(--txt-dim);margin-top:40px;text-align:center">
+          Selecione um Xadrez ou crie um novo.
+        </div>
+
+        <!-- Header do evento -->
+        <div id="xad-header" class="oculto">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2 id="xad-titulo" style="margin:0;font-size:1.3rem"></h2>
+            <span id="xad-status-badge" class="badge"></span>
+            <button id="xad-renomear-btn" class="btn" style="font-size:.8rem;padding:3px 8px">✎ Renomear</button>
+            <button id="xad-toggle-status-btn" class="btn" style="font-size:.8rem;padding:3px 8px"></button>
+            <button id="xad-importar-toggle" class="btn primary" style="font-size:.8rem;padding:3px 10px;margin-left:auto">⬆ Importar dados</button>
+          </div>
+          <p id="xad-desc" class="hint" style="margin:4px 0 0"></p>
+        </div>
+
+        <!-- Importar -->
+        <div id="xad-import-area" class="oculto" style="display:none;border:1px solid var(--border);border-radius:8px;padding:14px">
+          <div class="chip-group" style="gap:6px;margin-bottom:10px">
+            <button class="chip active" id="xad-tab-colar">Colar dados</button>
+            <button class="chip" id="xad-tab-arquivo">Importar planilha</button>
+          </div>
+
+          <!-- Paste -->
+          <div id="xad-paste-area">
+            <p class="hint" style="margin:0 0 6px">Cole aqui o conteúdo copiado da planilha Ambev (qualquer formato — cabeçalhos são detectados automaticamente):</p>
+            <textarea id="xad-paste-input" rows="6"
+              style="width:100%;box-sizing:border-box;font-family:monospace;font-size:.82rem;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg,var(--card));color:inherit;resize:vertical"
+              placeholder="Perfil&#9;Placa&#9;Operador&#9;TP origem&#9;...&#10;ou&#10;Canal&#9;Operador Proprietário&#9;Placa / Chassi&#9;..."></textarea>
+            <button id="xad-paste-btn" class="btn primary" style="margin-top:8px">Processar</button>
+          </div>
+
+          <!-- Arquivo -->
+          <div id="xad-arquivo-area" class="oculto">
+            <div class="filtros">
+              <label class="filebtn">
+                <input type="file" id="xad-arquivo-input" accept=".xlsx,.xls,.csv,.txt">
+                <span id="xad-arquivo-nome">📋 Selecionar planilha</span>
+              </label>
+              <button id="xad-arquivo-btn" class="btn primary">Importar</button>
+            </div>
+          </div>
+
+          <label class="check" style="margin-top:10px;display:inline-flex;gap:6px;font-size:.82rem;color:var(--txt-dim)">
+            <input type="checkbox" id="xad-revisar-cols"> Revisar/ajustar colunas antes de importar
+          </label>
+          <div id="xad-import-status" style="margin-top:8px;font-size:.85rem"></div>
+        </div>
+
+        <!-- Resumo -->
+        <div id="xad-resumo" style="display:none;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--border);border-radius:8px"></div>
+
+        <!-- Cards de totais -->
+        <div id="xad-cards" class="cards oculto"></div>
+
+        <!-- Filtros da tabela -->
+        <div id="xad-filtros" class="filtros oculto">
+          <div id="xad-origem-filtro" style="position:relative;width:200px"></div>
+          <div id="xad-tporigem-filtro" style="position:relative;width:170px"></div>
+          <div id="xad-destino-filtro" style="position:relative;width:200px"></div>
+          <div id="xad-tpdestino-filtro" style="position:relative;width:170px"></div>
+          <div style="width:170px"><div style="font-size:.75rem;color:var(--txt-dim);margin-bottom:3px">Placa</div>
+            <input type="search" id="xad-busca-placa" placeholder="Buscar placa…"
+              style="width:100%;height:36px;box-sizing:border-box;padding:0 12px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg,var(--card));color:inherit;font-size:.85rem"></div>
+          <button id="xad-limpar-filtros" class="btn oculto" style="font-size:.8rem;height:36px;padding:0 12px">✕ Limpar filtros</button>
+          <button id="xad-exportar-filtro" class="btn" style="margin-left:auto;height:36px;padding:0 12px" title="Exporta só as placas que estão na tela agora">⬇ Excel (filtrado)</button>
+          <button id="xad-exportar-btn" class="btn" style="height:36px;padding:0 12px" title="Exporta todas as placas, histórico e observações">⬇ Excel (tudo)</button>
+          <button id="xad-historico-btn" class="btn" style="height:36px;padding:0 12px">📋 Histórico</button>
+        </div>
+
+        <!-- Info + tabela -->
+        <div id="xad-frete-bar" class="oculto" style="font-size:.78rem;color:var(--txt-dim);display:flex;gap:10px;align-items:center;flex-wrap:wrap"></div>
+        <div id="xad-info" class="info"></div>
+        <div id="xad-bulk" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid #4f9cf9;border-radius:8px;background:rgba(79,156,249,.1)"></div>
+        <div id="xad-wrap" class="tabela-wrap"><table id="xad-tabela" style="font-size:.82rem"></table></div>
+
+        <!-- Histórico (oculto por padrão) -->
+        <div id="xad-historico-area" class="oculto" style="border-top:1px solid var(--border);padding-top:12px">
+          <h3 style="margin:0 0 8px">Histórico de mudanças</h3>
+          <div class="tabela-wrap"><table id="xad-hist-tabela" style="font-size:.8rem"></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
 <div id="modal" class="modal oculto">
   <div class="modal-box">
     <button id="modal-close" class="modal-close">×</button>
@@ -666,7 +855,7 @@
 
 <div id="toast" class="toast oculto"></div>
 
-<script src="./shim.js?v=20261203121825"></script>
-<script src="./app.js?v=20261203121825"></script>
+<script src="./shim.js?v=20261222141916"></script>
+<script src="./app.js?v=20261222141916"></script>
 </body>
 </html>
