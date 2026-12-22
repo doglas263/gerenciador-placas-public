@@ -15,11 +15,18 @@
   }
 
   // Carrega data.json usando o fetch ORIGINAL (antes de sobrescrevê-lo)
+  window.XAD_RO = true;   // aba Xadrez somente para consulta
+  const _estiloRO = document.createElement("style");
+  _estiloRO.textContent =
+    "#xad-novo-btn,#xad-importar-toggle,#xad-import-area,#xad-renomear-btn,#xad-toggle-status-btn," +
+    "#xad-exportar-btn,#xad-exportar-filtro,#xad-frete-bar,#xad-bulk,#xad-tabela input[type=checkbox]{display:none!important}";
+  document.head.appendChild(_estiloRO);
   const _origFetch = window.fetch.bind(window);
   _origFetch(`./data.json?v=${Date.now()}`)
     .then((r) => r.json())
     .then((d) => {
       _DATA = d;
+      window.XAD_SNAPSHOT_EM = d.exported_at || "";
       REGS = _DATA.registros || [];
       _waiters.forEach((resolve) => resolve());
       _waiters = [];
@@ -605,6 +612,17 @@
         return fakeResp([...s].sort());
       }
       if (p === "/api/antt/nao-conformidades") return fakeResp(_shimAnttNaoConf(params));
+
+      if (p.startsWith("/api/xadrez/")) {
+        const X = _DATA.xadrez || { eventos: [], movimentos: {}, historico: {}, frete_status: {} };
+        if (method !== "GET") return fakeResp({ erro: "Somente consulta na versão pública." }, 403);
+        let m;
+        if (p === "/api/xadrez/eventos") return fakeResp(X.eventos || []);
+        if ((m = /^\/api\/xadrez\/movimentos\/(\d+)$/.exec(p))) return fakeResp((X.movimentos || {})[m[1]] || []);
+        if ((m = /^\/api\/xadrez\/historico\/(\d+)$/.exec(p))) return fakeResp((X.historico || {})[m[1]] || []);
+        if (p === "/api/xadrez/frete/status") return fakeResp(X.frete_status || {});
+        return fakeResp({ erro: "Não disponível na versão pública." }, 403);
+      }
 
       if (p.startsWith("/api/exportar/") || p.startsWith("/api/download/") || p.startsWith("/api/importar") || p.startsWith("/api/reiniciar") || p.startsWith("/api/publicar") || p.startsWith("/api/antt/")) {
         return fakeResp({ erro: "Não disponível na versão pública." }, 403);

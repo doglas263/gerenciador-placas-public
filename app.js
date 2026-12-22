@@ -4351,6 +4351,7 @@ document.addEventListener("click", () => {
 });
 
 async function _xadToggleConcluido(r) {
+  if (window.XAD_RO) return;
   const novoVal = r.concluido ? 0 : 1;
   try {
     await fetch("/api/xadrez/movimentos/" + r.id, {
@@ -4575,6 +4576,11 @@ function _xadRenderResumo() {
   box.appendChild(el("div", { style: "flex:1;min-width:120px;height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden" },
     el("div", { style: "height:100%;width:" + pct + "%;background:#38c172;border-radius:99px;transition:width .3s" })));
   box.appendChild(el("div", { style: "font-size:.78rem;color:var(--txt-dim);white-space:nowrap" }, "Última importação: " + dataLonga));
+  if (window.XAD_RO) {
+    const t = window.XAD_SNAPSHOT_EM || "";
+    box.appendChild(el("div", { style: "width:100%;font-size:.76rem;color:#f59e0b" },
+      "Somente consulta" + (t ? " — dados de " + t.slice(8, 10) + "/" + t.slice(5, 7) + "/" + t.slice(0, 4) + " " + t.slice(11, 16) : "") + ". Alterações são feitas no sistema local."));
+  }
 }
 
 // ----- painel lateral da placa -----
@@ -4625,7 +4631,7 @@ function _xadAbrirPainel(id) {
     r.concluido ? "○ Reabrir" : "✓ Marcar como concluído");
   bConc.onclick = async () => { await _xadToggleConcluido(r); _xadPainelAtualizar(); };
   acoes.appendChild(bConc);
-  p.appendChild(acoes);
+  if (!window.XAD_RO) p.appendChild(acoes);
   if (_xadChegou(r)) {
     p.appendChild(el("div", { style: "margin-top:10px;padding:8px 10px;border-radius:6px;font-size:.8rem;background:rgba(34,211,238,.12);border:1px solid #22d3ee;color:#22d3ee" },
       "⚑ " + (_xadMesmoLocal(r.ft, r.operacao_destino) ? "O FT" : "A telemetria") + " já aponta para o destino — pode ser concluída."));
@@ -4659,7 +4665,7 @@ function _xadAbrirPainel(id) {
     await fetch("/api/xadrez/movimentos/" + r.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ observacao: t }) });
     await xadrezCarregarMovimentos();
   };
-  p.appendChild(area); p.appendChild(salvar);
+  if (!window.XAD_RO) { p.appendChild(area); p.appendChild(salvar); }
   const oh = r.obs_hist || [];
   if (!oh.length) p.appendChild(el("div", { style: "font-size:.8rem;color:var(--txt-dim);margin-top:8px" }, "Nenhuma observação."));
   for (const o of oh) {
@@ -4817,6 +4823,7 @@ function _xadRenderTabela() {
 }
 
 async function _xadEditarObs(r) {
+  if (window.XAD_RO) return;
   const vals = await _xadDialog("Observacao - " + r.placa, [
     { key: "obs", label: "Nova observação (as anteriores ficam no histórico" +
         ((r.obs_hist || []).length ? "; última: " + r.observacao : "") + ")",
@@ -4837,6 +4844,7 @@ async function _xadEditarObs(r) {
 }
 
 async function _xadToggleFreteInterno(r) {
+  if (window.XAD_RO) return;
   const novoVal = r.frete_interno ? 0 : 1;
   let obsVal = r.frete_interno_obs || "";
   if (novoVal === 1) {
