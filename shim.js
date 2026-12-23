@@ -18,7 +18,7 @@
   window.XAD_RO = true;   // aba Xadrez somente para consulta
   const _estiloRO = document.createElement("style");
   _estiloRO.textContent =
-    "#xad-novo-btn,#xad-importar-toggle,#xad-import-area,#xad-renomear-btn,#xad-toggle-status-btn," +
+    "#xad-novo-btn,#xad-excluir-btn,#xad-importar-toggle,#xad-import-area,#xad-renomear-btn,#xad-toggle-status-btn," +
     "#xad-exportar-btn,#xad-exportar-filtro,#xad-frete-bar,#xad-bulk,#xad-tabela input[type=checkbox]{display:none!important}";
   document.head.appendChild(_estiloRO);
   const _origFetch = window.fetch.bind(window);

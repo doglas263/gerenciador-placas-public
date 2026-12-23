@@ -4001,9 +4001,13 @@ const _XAD_SENTIDO_LABEL = { chegando: "Chegando", saindo: "Saindo" };
 
 const _XAD_RUIDO = new Set(["CDD", "CD", "CDS", "CDE", "LOG20", "LOG", "DE", "DA", "DO", "DOS", "DAS", "E", "LATA"]);
 
+// nomes diferentes para a mesma unidade: CD LITORAL = CDD PRAIA GRANDE
+const _XAD_SINONIMOS = { LITORAL: ["PRAIA", "GRANDE"] };
+
 function _xadTokens(s) {
   return (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
-    .split(/[^A-Z0-9]+/).filter(t => t && !_XAD_RUIDO.has(t));
+    .split(/[^A-Z0-9]+/).filter(t => t && !_XAD_RUIDO.has(t))
+    .flatMap(t => _XAD_SINONIMOS[t] || [t]);
 }
 
 function _xadMesmoLocal(a, b) {
@@ -4456,21 +4460,73 @@ const _XAD_COLS = [
   { k: "sel" },
   { k: "concl",    rot: "✓",          v: r => r.concluido ? 1 : 0 },
   { k: "sentido",  rot: "Sentido",    v: r => _xadTipo(r) },
-  { k: "operador", rot: "Operador",   v: r => r.operador },
+  { k: "operador", rot: "Operador",   v: r => r.operador, opt: true },
   { k: "placa",    rot: "Placa",      v: r => r.placa },
-  { k: "perfil",   rot: "Perfil",     v: r => parseFloat(r.perfil) || r.perfil, num: true },
+  { k: "perfil",   rot: "Perfil",     v: r => parseFloat(r.perfil) || r.perfil, num: true, opt: true },
   { k: "orig",     rot: "Op. Origem", v: r => r.operacao_origem },
-  { k: "tporig",   rot: "TP Origem",  v: r => r.tp_origem },
+  { k: "tporig",   rot: "TP Origem",  v: r => r.tp_origem, opt: true },
   { k: "dest",     rot: "Op. Destino", v: r => r.operacao_destino },
-  { k: "tpdest",   rot: "TP Destino", v: r => r.tp_destino },
+  { k: "tpdest",   rot: "TP Destino", v: r => r.tp_destino, opt: true },
   { k: "ft",       rot: "FT",         v: r => r.ft },
   { k: "ginfo",    rot: "GINFO",      v: r => r.ginfo },
   { k: "telem",    rot: "Telem.",     v: r => r.telemetria },
-  { k: "fl",       rot: "Frota Legal", v: r => r.fl_unidade },
-  { k: "frete",    rot: "Frete",      v: r => r.frete_data },
-  { k: "dias",     rot: "Dias",       v: r => _xadDiasParado(r), num: true },
-  { k: "obs",      rot: "Obs",        v: r => r.observacao },
+  { k: "fl",       rot: "Frota Legal", v: r => r.fl_unidade, opt: true, off: true },
+  { k: "antt",     rot: "ANTT",       v: r => r.antt, opt: true, off: true },
+  { k: "frete",    rot: "Frete",      v: r => r.frete_data, opt: true },
+  { k: "dias",     rot: "Dias",       v: r => _xadDiasParado(r), num: true, opt: true },
+  { k: "obs",      rot: "Obs",        v: r => r.observacao, opt: true },
 ];
+
+// colunas opcionais (FT, GINFO e Telemetria são obrigatórias)
+let _xadColsOff = (() => {
+  try { const s = JSON.parse(localStorage.getItem("xadColsOff")); if (Array.isArray(s)) return new Set(s); } catch (e) {}
+  return new Set(_XAD_COLS.filter(c => c.off).map(c => c.k));
+})();
+function _xadColsVisiveis() { return _XAD_COLS.filter(c => !c.opt || !_xadColsOff.has(c.k)); }
+
+function _xadMenuColunas() {
+  const box = $("#xad-colunas");
+  if (!box) return;
+  const aberto = box.querySelector("[data-painel]")?.style.display === "block";
+  box.innerHTML = "";
+  const opc = _XAD_COLS.filter(c => c.opt);
+  const nVis = opc.filter(c => !_xadColsOff.has(c.k)).length;
+  box.appendChild(el("div", { style: "font-size:.75rem;color:var(--txt-dim);margin-bottom:3px" }, "Colunas"));
+  const btn = el("button", {
+    style: "display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;height:36px;box-sizing:border-box;" +
+           "padding:0 12px;border:1px solid var(--border);border-radius:4px;background:var(--input-bg,var(--card));" +
+           "color:inherit;font-size:.85rem;cursor:pointer;text-align:left"
+  }, el("span", { style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, nVis === opc.length ? "Todas" : nVis + " de " + opc.length + " opcionais"),
+     el("span", { style: "color:var(--txt-dim);font-size:.7rem" }, "▾"));
+  const painel = el("div", {
+    "data-painel": "1",
+    style: "position:absolute;z-index:8000;top:100%;right:0;margin-top:2px;min-width:100%;width:max-content;max-width:300px;" +
+           "max-height:340px;overflow:auto;border-radius:6px;background:var(--surface,#1e1e2e);" +
+           "border:1px solid var(--border,#444);box-shadow:0 8px 24px rgba(0,0,0,.5);display:" + (aberto ? "block" : "none")
+  });
+  painel.appendChild(el("div", { style: "padding:7px 12px;font-size:.72rem;color:var(--txt-dim);border-bottom:1px solid var(--border,#333)" },
+    "FT, GINFO e Telemetria são sempre exibidas"));
+  for (const c of opc) {
+    const marcado = !_xadColsOff.has(c.k);
+    const lin = el("div", {
+      style: "padding:6px 12px;font-size:.84rem;cursor:pointer;" +
+             (marcado ? "background:rgba(0,0,0,.5);font-weight:600;box-shadow:inset 3px 0 0 #4f9cf9" : "color:var(--txt-dim)")
+    }, c.rot);
+    if (!marcado) {
+      lin.onmouseenter = () => { lin.style.background = "rgba(255,255,255,.06)"; };
+      lin.onmouseleave = () => { lin.style.background = ""; };
+    }
+    lin.onclick = () => {
+      if (marcado) _xadColsOff.add(c.k); else _xadColsOff.delete(c.k);
+      localStorage.setItem("xadColsOff", JSON.stringify([..._xadColsOff]));
+      _xadRenderTabela();
+    };
+    painel.appendChild(lin);
+  }
+  box.appendChild(btn); box.appendChild(painel);
+  btn.onclick = (e) => { e.stopPropagation(); const a = painel.style.display === "none"; document.querySelectorAll("[data-painel]").forEach(x => x.style.display = "none"); painel.style.display = a ? "block" : "none"; };
+  painel.onclick = (e) => e.stopPropagation();
+}
 
 function _xadLinhas() {
   const baseIds = new Set(_xadBase().map(r => r.id));
@@ -4669,8 +4725,42 @@ function _xadAbrirPainel(id) {
   const oh = r.obs_hist || [];
   if (!oh.length) p.appendChild(el("div", { style: "font-size:.8rem;color:var(--txt-dim);margin-top:8px" }, "Nenhuma observação."));
   for (const o of oh) {
-    p.appendChild(el("div", { style: "margin-top:8px;padding-left:8px;border-left:3px solid #4f9cf9;font-size:.8rem" },
-      el("div", { style: "color:var(--txt-dim);font-size:.72rem" }, _xadDataHora(o.em)), o.texto));
+    const caixa = el("div", { style: "margin-top:8px;padding-left:8px;border-left:3px solid #4f9cf9;font-size:.8rem" });
+    const mostrar = () => {
+      caixa.innerHTML = "";
+      const topo = el("div", { style: "color:var(--txt-dim);font-size:.72rem;display:flex;gap:8px;align-items:center" },
+        _xadDataHora(o.em), o.editada ? el("span", { style: "font-style:italic" }, "(corrigida)") : null);
+      if (!window.XAD_RO && o.id) {
+        const ed = el("button", { title: "Corrigir este texto", style: "border:none;background:none;color:#4f9cf9;cursor:pointer;font-size:.72rem;padding:0;margin-left:auto" }, "✎ corrigir");
+        ed.onclick = editar;
+        topo.appendChild(ed);
+      }
+      caixa.appendChild(topo);
+      caixa.appendChild(el("div", {}, o.texto));
+    };
+    const editar = () => {
+      caixa.innerHTML = "";
+      const ta = el("textarea", { rows: "3", style: "width:100%;box-sizing:border-box;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg,var(--card));color:inherit;font-size:.8rem;resize:vertical" });
+      ta.value = o.texto;
+      const ok = el("button", { class: "btn primary", style: "height:28px;padding:0 12px;font-size:.78rem" }, "Salvar correção");
+      const cancelar = el("button", { class: "btn", style: "height:28px;padding:0 12px;font-size:.78rem" }, "Cancelar");
+      cancelar.onclick = mostrar;
+      ok.onclick = async () => {
+        const t = ta.value.trim();
+        if (!t) { toast("A observação não pode ficar vazia.", "err"); return; }
+        if (t === o.texto) { mostrar(); return; }
+        const resp = await fetch("/api/xadrez/obs/" + o.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: t }) });
+        if (!resp.ok) { toast("Erro ao corrigir a observação.", "err"); return; }
+        toast("Observação corrigida.", "ok");
+        await xadrezCarregarMovimentos();
+      };
+      caixa.appendChild(el("div", { style: "color:var(--txt-dim);font-size:.72rem;margin-bottom:4px" }, _xadDataHora(o.em) + " — a data original é mantida"));
+      caixa.appendChild(ta);
+      caixa.appendChild(el("div", { style: "display:flex;gap:6px;margin-top:6px" }, ok, cancelar));
+      ta.focus();
+    };
+    mostrar();
+    p.appendChild(caixa);
   }
 
   // mudanças
@@ -4698,7 +4788,8 @@ function _xadRenderTabela() {
 
   const thead = el("thead");
   const trh = el("tr");
-  for (const c of _XAD_COLS) {
+  const cols = _xadColsVisiveis();
+  for (const c of cols) {
     if (c.k === "sel") {
       const all = el("input", { type: "checkbox", title: "Selecionar todas as linhas exibidas" });
       all.checked = rows.length > 0 && rows.every(r => _xadSel.has(r.id));
@@ -4757,7 +4848,7 @@ function _xadRenderTabela() {
     obsEl.onclick = () => _xadEditarObs(r);
     if (obsHist.length) {
       _xadTooltip(obsEl, "Observações da placa " + (r.placa || ""),
-        obsHist.map(o => ({ cor: "#4f9cf9", texto: _xadDataHora(o.em) + " — " + o.texto })));
+        obsHist.map(o => ({ cor: "#4f9cf9", texto: _xadDataHora(o.em) + " — " + o.texto + (o.editada ? " (corrigida)" : "") })));
     }
 
     const freteToggle = el("button", {
@@ -4789,36 +4880,44 @@ function _xadRenderTabela() {
       style: "font-size:.78rem;font-weight:" + (dias >= 3 && !r.concluido ? "700" : "400") + ";color:" + diasCor
     }, dias === null ? "—" : dias + "d");
 
-    const tr = el("tr", { style: rowStyle },
-      el("td", { style: "text-align:center" }, selCb),
-      el("td", { style: "text-align:center;white-space:nowrap" }, conclBtn, flag),
-      el("td", { style: "white-space:nowrap" }, r.interno ? null : sentidoBadge, internoTag),
-      el("td", { style: "font-size:.78rem" }, r.operador || "—"),
-      el("td", { class: "mono", style: "font-weight:600;white-space:nowrap" }, placaEl),
-      el("td", { style: "font-size:.78rem" }, r.perfil || "—"),
-      el("td", { style: "font-size:.78rem" }, r.operacao_origem || "—"),
-      el("td", { style: "font-size:.78rem;color:var(--txt-dim)" }, r.tp_origem || "—"),
-      el("td", { style: "font-size:.78rem" }, r.operacao_destino || "—"),
-      el("td", { style: "font-size:.78rem;color:var(--txt-dim)" }, r.tp_destino || "—"),
-      el("td", {}, _xadBadge(r.ft, "ft", r.operacao_destino)),
-      el("td", {}, _xadBadge(r.ginfo, "ginfo", r.operacao_destino)),
-      el("td", {}, _xadBadge(r.telemetria, "telem", r.operacao_destino)),
-      el("td", {}, r.fl_unidade ? _xadBadge(
-        r.fl_unidade + (r.fl_situacao && r.fl_situacao.toLowerCase() !== "ativo" ? " !" : ""), "fl", r.operacao_destino
-      ) : el("span", { style: "color:var(--txt-dim);font-size:.75rem" }, "—")),
-      el("td", {}, _xadFreteCell(r), freteToggle),
-      el("td", { style: "text-align:center" }, diasEl),
-      el("td", {}, obsEl)
-    );
+    const anttCor = { "ATIVO": "#38c172", "SUSPENSO": "#ef5b6a", "NÃO CONSTA": "#f59e0b" };
+    const anttEl = r.antt ? el("span", {
+      style: "display:inline-block;padding:1px 6px;border-radius:4px;font-size:.72rem;font-weight:600;" +
+             "background:color-mix(in srgb," + (anttCor[r.antt] || "#aaa") + " 18%,transparent);color:" + (anttCor[r.antt] || "#aaa")
+    }, r.antt.charAt(0) + r.antt.slice(1).toLowerCase()) : el("span", { style: "color:var(--txt-dim);font-size:.75rem" }, "—");
+    const cel = {
+      sel:      el("td", { style: "text-align:center" }, selCb),
+      concl:    el("td", { style: "text-align:center;white-space:nowrap" }, conclBtn, flag),
+      sentido:  el("td", { style: "white-space:nowrap" }, r.interno ? null : sentidoBadge, internoTag),
+      operador: el("td", { style: "font-size:.78rem" }, r.operador || "—"),
+      placa:    el("td", { class: "mono", style: "font-weight:600;white-space:nowrap" }, placaEl),
+      perfil:   el("td", { style: "font-size:.78rem" }, r.perfil || "—"),
+      orig:     el("td", { style: "font-size:.78rem" }, r.operacao_origem || "—"),
+      tporig:   el("td", { style: "font-size:.78rem;color:var(--txt-dim)" }, r.tp_origem || "—"),
+      dest:     el("td", { style: "font-size:.78rem" }, r.operacao_destino || "—"),
+      tpdest:   el("td", { style: "font-size:.78rem;color:var(--txt-dim)" }, r.tp_destino || "—"),
+      ft:       el("td", {}, _xadBadge(r.ft, "ft", r.operacao_destino)),
+      ginfo:    el("td", {}, _xadBadge(r.ginfo, "ginfo", r.operacao_destino)),
+      telem:    el("td", {}, _xadBadge(r.telemetria, "telem", r.operacao_destino)),
+      fl:       el("td", {}, r.fl_unidade ? _xadBadge(
+                  r.fl_unidade + (r.fl_situacao && r.fl_situacao.toLowerCase() !== "ativo" ? " !" : ""), "fl", r.operacao_destino
+                ) : el("span", { style: "color:var(--txt-dim);font-size:.75rem" }, "—")),
+      antt:     el("td", {}, anttEl),
+      frete:    el("td", {}, _xadFreteCell(r), freteToggle),
+      dias:     el("td", { style: "text-align:center" }, diasEl),
+      obs:      el("td", {}, obsEl),
+    };
+    const tr = el("tr", { style: rowStyle }, ...cols.map(c => cel[c.k]));
     if (_xadSel.has(r.id)) tr.style.outline = "1px solid rgba(79,156,249,.5)";
     tbody.appendChild(tr);
   }
   if (!rows.length) {
     const tr = el("tr");
-    tr.appendChild(el("td", { colspan: String(_XAD_COLS.length), style: "text-align:center;color:var(--txt-dim);padding:20px" }, "Nenhum movimento encontrado."));
+    tr.appendChild(el("td", { colspan: String(cols.length), style: "text-align:center;color:var(--txt-dim);padding:20px" }, "Nenhum movimento encontrado."));
     tbody.appendChild(tr);
   }
   tbl.appendChild(tbody);
+  _xadMenuColunas();
   _xadAtualizarBulk(rows);
 }
 
@@ -5125,12 +5224,37 @@ async function xadrezToggleStatus() {
     _xadStatusFiltro = novoStatus;
     const badge = $("#xad-status-badge");
     const btn   = $("#xad-toggle-status-btn");
-    if (badge) { badge.textContent = novoStatus.toUpperCase(); badge.className = "badge " + (novoStatus === "ativo" ? "green" : "gray"); }
+    if (badge) { badge.textContent = novoStatus === "ativo" ? "ATIVO" : "FINALIZADO"; badge.className = "badge " + (novoStatus === "ativo" ? "green" : "red"); const t = $("#xad-titulo"); if (t) t.style.color = novoStatus === "ativo" ? "" : "#ef5b6a"; }
     if (btn)   btn.textContent = novoStatus === "ativo" ? "Desativar" : "Reativar";
     $$(".chip[data-xad-status]").forEach(c => c.classList.toggle("active", c.dataset.xadStatus === novoStatus));
     xadrezCarregarEventos();
     toast("Xadrez " + novoStatus + ".", "ok");
   } catch (e) { toast("Erro: " + e.message, "err"); }
+}
+
+async function xadrezExcluir() {
+  if (!_xadEvento || window.XAD_RO) return;
+  const ev = _xadEvento;
+  const n = _xadDados.length;
+  const ok = await _xadConfirm(
+    'Excluir "' + ev.nome + '" por completo? Serão apagados ' + n + " movimento(s), todo o histórico de mudanças e as observações. " +
+    "Isso não pode ser desfeito.", "Excluir");
+  if (!ok) return;
+  try {
+    const r = await fetch("/api/xadrez/eventos/" + ev.id, { method: "DELETE" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    _xadEvento = null; _xadDados = [];
+    _xadCardsAtivos.clear(); _xadSel.clear();
+    _XAD_FILTROS_UNI.forEach(f => f.set.clear());
+    _xadPainelFechar();
+    ["#xad-header", "#xad-cards", "#xad-filtros", "#xad-historico-area"].forEach(s => $(s)?.classList.add("oculto"));
+    ["#xad-resumo", "#xad-import-area", "#xad-bulk", "#xad-frete-bar"].forEach(s => { const e = $(s); if (e) e.style.display = "none"; });
+    const tb = $("#xad-tabela"); if (tb) tb.innerHTML = "";
+    const info = $("#xad-info"); if (info) info.textContent = "";
+    const vazio = $("#xad-vazio"); if (vazio) vazio.style.display = "";
+    await xadrezCarregarEventos();
+    toast('Xadrez "' + ev.nome + '" excluído.', "ok");
+  } catch (e) { toast("Erro ao excluir: " + e.message, "err"); }
 }
 
 function xadrezInit() {
@@ -5142,6 +5266,8 @@ function xadrezInit() {
   if (novoBtn) novoBtn.addEventListener("click", xadrezNovoEvento);
   const renomearBtn = $("#xad-renomear-btn");
   if (renomearBtn) renomearBtn.addEventListener("click", xadrezRenomear);
+  const excluirBtn = $("#xad-excluir-btn");
+  if (excluirBtn) excluirBtn.addEventListener("click", xadrezExcluir);
   const toggleStatusBtn = $("#xad-toggle-status-btn");
   if (toggleStatusBtn) toggleStatusBtn.addEventListener("click", xadrezToggleStatus);
   const pasteBtn = $("#xad-paste-btn");
